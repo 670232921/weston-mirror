@@ -576,6 +576,9 @@ weston_wm_handle_selection_property_notify(struct weston_wm *wm,
 	xcb_property_notify_event_t *property_notify =
 		(xcb_property_notify_event_t *) event;
 
+	if (clipboard_image_property(wm, property_notify))
+		return 1;
+
 	if (property_notify->window == wm->selection_window) {
 		if (property_notify->state == XCB_PROPERTY_NEW_VALUE &&
 		    property_notify->atom == wm->atom.wl_selection &&
@@ -608,6 +611,9 @@ weston_wm_handle_selection_request(struct weston_wm *wm,
 		get_atom_name(wm->conn, selection_request->property));
 
 	assert(selection_request->requestor != wm->selection_window);
+	if (clipboard_image_request(wm, selection_request))
+		return;
+
 	wm->selection_request = *selection_request;
 	wm->incr = 0;
 	wm->flush_property_on_delete = 0;

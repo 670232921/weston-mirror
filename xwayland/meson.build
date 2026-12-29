@@ -6,6 +6,7 @@ srcs_xwayland = [
 	'launcher.c',
 	'window-manager.c',
 	'selection.c',
+	'image-selection.c',
 	'dnd.c',
 	'hash.c',
 ]
@@ -19,7 +20,7 @@ dep_names_xwayland = [
 	'cairo-xcb',
 ]
 
-deps_xwayland = [ dep_libweston_public ]
+deps_xwayland = [ dep_libweston_public, dependency('libpng'), dep_threads ]
 
 foreach name : dep_names_xwayland
 	d = dependency(name, required: false)

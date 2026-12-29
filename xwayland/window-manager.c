@@ -2822,6 +2822,8 @@ weston_wm_get_resources(struct weston_wm *wm)
 		{ "TEXT",		F(atom.text) },
 		{ "STRING",		F(atom.string) },
 		{ "WINDOW",		F(atom.window) },
+		{ "image/png", F(atom.image_png) },
+		{ "image/bmp", F(atom.image_bmp) },
 		{ "text/plain;charset=utf-8",	F(atom.text_plain_utf8) },
 		{ "text/plain",		F(atom.text_plain) },
 		{ "XdndSelection",	F(atom.xdnd_selection) },
@@ -3060,6 +3062,7 @@ weston_wm_create(struct weston_xserver *wxs, int fd)
 void
 weston_wm_destroy(struct weston_wm *wm)
 {
+	clipboard_image_cancel(wm);
 	/* FIXME: Free windows in hash. */
 	hash_table_destroy(wm->window_hash);
 	weston_wm_destroy_cursors(wm);

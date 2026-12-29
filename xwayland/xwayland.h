@@ -57,6 +57,7 @@ struct weston_xserver {
 };
 
 struct weston_wm {
+	struct clipboard_image *image;
 	xcb_connection_t *conn;
 	const xcb_query_extension_reply_t *xfixes;
 	struct wl_event_source *source;
@@ -164,6 +165,7 @@ struct weston_wm {
 		xcb_atom_t		 wl_surface_id;
 		xcb_atom_t		 allow_commits;
 		xcb_atom_t		 weston_focus_ping;
+		xcb_atom_t image_png, image_bmp;
 	} atom;
 };
 
@@ -173,6 +175,13 @@ dump_property(FILE *fp, struct weston_wm *wm, xcb_atom_t property,
 
 const char *
 get_atom_name(xcb_connection_t *c, xcb_atom_t atom);
+
+void
+clipboard_image_cancel(struct weston_wm *wm);
+bool
+clipboard_image_request(struct weston_wm *wm, xcb_selection_request_event_t *req);
+bool
+clipboard_image_property(struct weston_wm *wm, xcb_property_notify_event_t *ev);
 
 void
 weston_wm_selection_init(struct weston_wm *wm);
