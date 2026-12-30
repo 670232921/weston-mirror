@@ -3062,6 +3062,7 @@ weston_wm_create(struct weston_xserver *wxs, int fd)
 void
 weston_wm_destroy(struct weston_wm *wm)
 {
+	clipboard_export_cancel(wm);
 	clipboard_image_cancel(wm);
 	/* FIXME: Free windows in hash. */
 	hash_table_destroy(wm->window_hash);

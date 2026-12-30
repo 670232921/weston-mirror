@@ -152,6 +152,7 @@ weston_wm_get_incr_chunk(struct weston_wm *wm)
 
 struct x11_data_source {
 	struct weston_data_source base;
+	xcb_window_t owner;
 	struct weston_wm *wm;
 };
 
@@ -168,6 +169,13 @@ data_source_send(struct weston_data_source *base,
 	struct x11_data_source *source = (struct x11_data_source *) base;
 	struct weston_wm *wm = source->wm;
 
+	if (strcmp(mime_type, "image/bmp") == 0) {
+		if (source->owner == wm->selection_owner)
+			clipboard_export_png(wm, fd);
+		else
+			close(fd);
+		return;
+	}
 	if (strcmp(mime_type, "text/plain;charset=utf-8") == 0) {
 		/* Get data for the utf8_string target */
 		xcb_convert_selection(wm->conn,
@@ -181,6 +189,8 @@ data_source_send(struct weston_data_source *base,
 
 		fcntl(fd, F_SETFL, O_WRONLY | O_NONBLOCK);
 		wm->data_source_fd = fd;
+	} else {
+		close(fd);
 	}
 }
 
@@ -198,7 +208,7 @@ weston_wm_get_selection_targets(struct weston_wm *wm)
 	xcb_get_property_cookie_t cookie;
 	xcb_get_property_reply_t *reply;
 	xcb_atom_t *value;
-	char **p;
+	bool text = false, png = false;
 	uint32_t i;
 	FILE *fp;
 	char *logstr;
@@ -227,7 +237,7 @@ weston_wm_get_selection_targets(struct weston_wm *wm)
 		free(logstr);
 	}
 
-	if (reply->type != XCB_ATOM_ATOM) {
+	if (reply->type != XCB_ATOM_ATOM || reply->format != 32) {
 		free(reply);
 		return;
 	}
@@ -243,15 +253,26 @@ weston_wm_get_selection_targets(struct weston_wm *wm)
 	source->base.send = data_source_send;
 	source->base.cancel = data_source_cancel;
 	source->wm = wm;
+	source->owner = wm->selection_owner;
 
 	wl_array_init(&source->base.mime_types);
 	value = xcb_get_property_value(reply);
 	for (i = 0; i < reply->value_len; i++) {
-		if (value[i] == wm->atom.utf8_string) {
-			p = wl_array_add(&source->base.mime_types, sizeof *p);
-			if (p)
-				*p = strdup("text/plain;charset=utf-8");
-		}
+		text |= value[i] == wm->atom.utf8_string;
+		png |= value[i] == wm->atom.image_png;
+	}
+	/* Publish each format at most once. The RDP channel maps BMP to CF_DIB. */
+	const char *types[] = { text ? "text/plain;charset=utf-8" : NULL,
+				png ? "image/bmp" : NULL };
+	for (i = 0; i < ARRAY_LENGTH(types); ++i) {
+		char *name = types[i] ? strdup(types[i]) : NULL;
+		if (!name)
+			continue;
+		char **p = wl_array_add(&source->base.mime_types, sizeof *p);
+		if (p)
+			*p = name;
+		else
+			free(name);
 	}
 
 	compositor = wm->server->compositor;
@@ -308,6 +329,9 @@ weston_wm_handle_selection_notify(struct weston_wm *wm,
 	xcb_selection_notify_event_t *selection_notify =
 		(xcb_selection_notify_event_t *) event;
 
+	/* A cancelled image requestor can still have a queued notification. */
+	if (selection_notify->requestor != wm->selection_window)
+		return;
 	if (selection_notify->property == XCB_ATOM_NONE) {
 		/* convert selection failed */
 	} else if (selection_notify->target == wm->atom.targets) {
@@ -654,6 +678,7 @@ weston_wm_handle_xfixes_selection_notify(struct weston_wm *wm,
 	if (xfixes_selection_notify->selection != wm->atom.clipboard)
 		return 0;
 
+	clipboard_export_cancel(wm);
 	weston_log("xfixes selection notify event: owner %d\n",
 	       xfixes_selection_notify->owner);
 
@@ -701,6 +726,8 @@ int
 weston_wm_handle_selection_event(struct weston_wm *wm,
 				 xcb_generic_event_t *event)
 {
+	if (clipboard_export_event(wm, event))
+		return 1;
 	switch (event->response_type & ~0x80) {
 	case XCB_SELECTION_NOTIFY:
 		weston_wm_handle_selection_notify(wm, event);

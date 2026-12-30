@@ -7,6 +7,7 @@ srcs_xwayland = [
 	'window-manager.c',
 	'selection.c',
 	'image-selection.c',
+	'image-export.c',
 	'dnd.c',
 	'hash.c',
 ]

@@ -58,6 +58,7 @@ struct weston_xserver {
 
 struct weston_wm {
 	struct clipboard_image *image;
+	struct image_export *image_export;
 	xcb_connection_t *conn;
 	const xcb_query_extension_reply_t *xfixes;
 	struct wl_event_source *source;
@@ -175,6 +176,13 @@ dump_property(FILE *fp, struct weston_wm *wm, xcb_atom_t property,
 
 const char *
 get_atom_name(xcb_connection_t *c, xcb_atom_t atom);
+
+void
+clipboard_export_png(struct weston_wm *wm, int fd);
+void
+clipboard_export_cancel(struct weston_wm *wm);
+bool
+clipboard_export_event(struct weston_wm *wm, xcb_generic_event_t *event);
 
 void
 clipboard_image_cancel(struct weston_wm *wm);
